@@ -1,5 +1,5 @@
 # File: src/pycognition/prediction/__init__.py
-# Version: 1.4.7 | Release Date: 2026-11-30
+# Version: 1.4.9 | Release Date: 2026-11-30
 # Author: Oleh Riabtsev (MasterUaKi)
 # Repository: https://github.com/MasterUaKi/pycognition
 # EN: Public exports for bitemporal hypotheses, symbolic/semantic prediction, and persistence.

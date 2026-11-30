@@ -1,9 +1,9 @@
 # File: src/pycognition/prediction/deepseek_semantic.py
-# Version: 1.4.7 | Release Date: 2026-11-30
+# Version: 1.4.9 | Release Date: 2026-11-30
 # Author: Oleh Riabtsev (MasterUaKi)
 # Repository: https://github.com/MasterUaKi/pycognition
-# EN: System 2 semantic predictor using DeepSeek API to evaluate news impact on graph entities.
-# DE: System-2-Semantik-Prädiktor mit DeepSeek-API zur Bewertung von Nachrichteneinflüssen.
+# EN: System 2 semantic predictor using DeepSeek API with entity-aware headline prioritization.
+# DE: System-2-Semantik-Prädiktor mit DeepSeek-API und entitätsbezogener Priorisierung von Schlagzeilen.
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 import httpx
 
 from pycognition.prediction.hypothesis import Hypothesis, PredictionDirection
@@ -69,12 +69,47 @@ def _extract_json_object(text: str) -> Dict[str, Any]:
     return parsed
 
 
+def _collect_target_terms(ctx: PredictionContext) -> Set[str]:
+    """
+    EN: Collects lowercase identifier tokens and aliases for the target entity.
+    DE: Sammelt Kleinschreib-Suchbegriffe und Aliase für die Zielentität.
+    """
+    terms: Set[str] = set()
+    raw_candidates: List[Any] = [
+        ctx.target_node.primary_title,
+        ctx.target_node.canonical_id,
+        ctx.target_node.attributes.get("ticker"),
+        ctx.target_node.attributes.get("name"),
+        ctx.target_node.attributes.get("company"),
+        ctx.target_node.attributes.get("aliases"),
+    ]
+    for item in raw_candidates:
+        if item is None:
+            continue
+        if isinstance(item, (list, tuple, set)):
+            for sub in item:
+                s = str(sub).strip().lower()
+                if len(s) >= 2:
+                    terms.add(s)
+                    base = s.split(".")[0].strip()
+                    if len(base) >= 2:
+                        terms.add(base)
+        else:
+            s = str(item).strip().lower()
+            if len(s) >= 2:
+                terms.add(s)
+                base = s.split(".")[0].strip()
+                if len(base) >= 2:
+                    terms.add(base)
+    return terms
+
+
 class DeepSeekSemanticPredictor:
     """
     EN: System 2 semantic predictor analyzing headlines and graph context via DeepSeek Chat API
-        to emit structured market hypotheses when symbolic rules abstain or need semantic depth.
-    DE: System-2-Semantik-Prädiktor zur Analyse von Schlagzeilen und Graphenkontext via
-        DeepSeek-API für strukturierte Hypothesen bei unklarem oder komplexem Signal.
+        with deterministic entity-relevance ranking so target-matched headlines appear first.
+    DE: System-2-Semantik-Prädiktor zur Analyse von Schlagzeilen via DeepSeek-API mit
+        deterministischem Relevanz-Ranking für die Zielentität.
     """
 
     def __init__(
@@ -93,15 +128,48 @@ class DeepSeekSemanticPredictor:
         self.timeout_sec = timeout_sec
         self._external_client = client
 
+    def _rank_headlines(self, ctx: PredictionContext) -> Tuple[List[str], int]:
+        """
+        EN: Ranks related headlines by relevance to target entity and returns (ordered_headlines, matched_count).
+        DE: Sortiert verknüpfte Schlagzeilen nach Relevanz zur Zielentität und gibt (Liste, Trefferzahl) zurück.
+        """
+        terms = _collect_target_terms(ctx)
+        scored: List[Tuple[int, int, str]] = []
+        seen: Set[str] = set()
+
+        for idx, rnode in enumerate(ctx.related_nodes):
+            title = (rnode.primary_title or str(rnode.attributes.get("headline", ""))).strip()
+            if not title or title == ctx.target_node.primary_title or title in seen:
+                continue
+            seen.add(title)
+
+            lower_title = title.lower()
+            matched_attr = str(rnode.attributes.get("matched_ticker") or "").strip().lower()
+            score = 0
+            if matched_attr and matched_attr in terms:
+                score += 100
+            for term in terms:
+                if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", lower_title):
+                    score += 50
+                elif term in lower_title:
+                    score += 20
+
+            scored.append((score, idx, title))
+
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        matched_count = sum(1 for item in scored if item[0] > 0)
+        ordered = [item[2] for item in scored]
+        return ordered, matched_count
+
     async def predict_semantic(
         self,
         ctx: PredictionContext,
         horizon_seconds: int,
     ) -> Optional[Hypothesis]:
         """
-        EN: Evaluates target node attributes and related news headlines via DeepSeek and returns
+        EN: Evaluates target node attributes and prioritized news headlines via DeepSeek and returns
             a Hypothesis or None if no directional signal is supported.
-        DE: Bewertet Zielknoten und verknüpfte Nachrichten über DeepSeek und liefert eine
+        DE: Bewertet Zielknoten und priorisierte Nachrichten über DeepSeek und liefert eine
             Hypothesis oder None bei fehlendem Richtungssignal.
         """
         if not self.api_key:
@@ -117,12 +185,7 @@ class DeepSeekSemanticPredictor:
         if baseline_price <= 0.0:
             return None
 
-        headlines: List[str] = []
-        for rnode in ctx.related_nodes:
-            title = rnode.primary_title or str(rnode.attributes.get("headline", "")).strip()
-            if title and title != ctx.target_node.primary_title:
-                headlines.append(title)
-
+        headlines, matched_count = self._rank_headlines(ctx)
         if not headlines:
             return None
 
@@ -132,12 +195,13 @@ class DeepSeekSemanticPredictor:
             "canonical_id": ctx.target_node.canonical_id,
             "baseline_price": baseline_price,
             "horizon_seconds": horizon_seconds,
+            "target_matched_headlines_count": matched_count,
             "headlines": headlines[:25],
         }
 
         system_prompt = (
             "EN: You are a System 2 financial news analyst for PyCognition. "
-            "Assess directional price impact over the given horizon from the headlines. "
+            "Assess directional price impact over the given horizon from the prioritized headlines. "
             "Respond strictly with one JSON object: "
             '{"direction":"UP"|"DOWN"|"FLAT","expected_delta_pct":float,"probability":float,'
             '"confidence":float,"rationale":str}. '
@@ -217,5 +281,6 @@ class DeepSeekSemanticPredictor:
                 "source": "deepseek_semantic_predictor",
                 "model": self.model_name,
                 "headlines_analyzed": len(headlines[:25]),
+                "target_matched_headlines": matched_count,
             },
         )
