@@ -1,5 +1,5 @@
 # File: pyproject.toml
-# Version: 1.4.6 | Release Date: 2026-11-30
+# Version: 1.4.7 | Release Date: 2026-11-30
 # Author: Oleh Riabtsev (MasterUaKi)
 # Repository: https://github.com/MasterUaKi/pycognition
 
@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pycognition"
-version = "1.4.6"
+version = "1.4.7"
 description = "Dual-tier neuro-symbolic cognitive orchestration framework with telemetry-driven skill refactoring, capability-scoped AST sandboxing, bitemporal event graphs, hypothesis prediction, and closed-loop verification"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -91,3 +91,5 @@ push_github.bat
 .htmlpycognition_preprint_trilingual.html 
 preprints_pdf/ 
 *.env
+skills_registry/
+data/
