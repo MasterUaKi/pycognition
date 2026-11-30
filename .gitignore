@@ -90,3 +90,4 @@ Thumbs.db
 push_github.bat
 .htmlpycognition_preprint_trilingual.html 
 preprints_pdf/ 
+*.env

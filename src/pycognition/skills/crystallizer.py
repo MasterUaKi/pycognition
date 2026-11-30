@@ -1,5 +1,7 @@
 # File: src/pycognition/skills/crystallizer.py
-# Version: 1.2.0 | Release Date: 2026-11-12
+# Version: 1.4.5 | Release Date: 2026-11-30
+# Author: Oleh Riabtsev (MasterUaKi)
+# Repository: https://github.com/MasterUaKi/pycognition
 # EN: Sandbox execution, regression-guarded verification, and atomic crystallization of System 1 skills.
 # DE: Sandbox-Ausführung, regressionsgeschützte Verifikation und atomare Kristallisierung von System-1-Skills.
 
@@ -7,8 +9,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-from pydantic import BaseModel, Field
+from typing import Any, Optional, Tuple
+from pydantic import BaseModel
 
 from pycognition.skills.capability import ASTSafetyAuditor, SkillCapability
 from pycognition.skills.telemetry import SkillExecutionTelemetry, TelemetryEvaluator
@@ -40,7 +42,7 @@ class SkillSandbox:
     DE: Isolierter Namensraum-Executor für Testläufe AST-geprüfter prozeduraler Skills.
     """
 
-    SAFE_BUILTINS: Dict[str, Any] = {
+    SAFE_BUILTINS: dict[str, Any] = {
         "len": len, "str": str, "int": int, "float": float, "bool": bool,
         "list": list, "dict": dict, "set": set, "frozenset": frozenset,
         "tuple": tuple, "bytes": bytes, "bytearray": bytearray,
@@ -70,7 +72,7 @@ class SkillSandbox:
         EN: Compiles and executes candidate skill code in an isolated globals dictionary.
         DE: Kompiliert und führt Kandidaten-Code in einem isolierten Globals-Dictionary aus.
         """
-        sandbox_globals: Dict[str, Any] = {"__builtins__": dict(cls.SAFE_BUILTINS)}
+        sandbox_globals: dict[str, Any] = {"__builtins__": dict(cls.SAFE_BUILTINS)}
         try:
             compiled = compile(source_code, "<pycognition_sandbox>", "exec")
             exec(compiled, sandbox_globals)  # noqa: S102 - audited by ASTSafetyAuditor beforehand
@@ -95,7 +97,7 @@ class SkillCrystallizer:
         self,
         registry_dir: Path | str,
         evaluator: Optional[TelemetryEvaluator] = None,
-        version_tag: str = "1.2.0",
+        version_tag: str = "1.4.5",
     ) -> None:
         self.registry_dir = Path(registry_dir)
         self.registry_dir.mkdir(parents=True, exist_ok=True)
@@ -152,7 +154,7 @@ class SkillCrystallizer:
                 telemetry=telemetry,
             )
 
-        # Gate 3: Regression Guard
+        # Gate 3: Regression and Quality Guard
         if telemetry.valid_count < baseline_valid_count:
             return CrystallizationResult(
                 accepted=False,
@@ -164,18 +166,19 @@ class SkillCrystallizer:
                 telemetry=telemetry,
             )
 
-        if telemetry.total_raw_candidates >= 3 and telemetry.corruption_ratio > max_allowed_corruption:
+        min_sample = telemetry.thresholds.min_sample_size_for_ratio
+        effective_max_corruption = min(max_allowed_corruption, telemetry.thresholds.max_corruption_ratio)
+        if telemetry.total_raw_candidates >= min_sample and telemetry.corruption_ratio > effective_max_corruption:
             return CrystallizationResult(
                 accepted=False,
                 skill_name=capability.skill_name,
                 reason=(
                     f"Quality threshold violated: corruption ratio {telemetry.corruption_ratio:.1%} "
-                    f"exceeds maximum {max_allowed_corruption:.1%}."
+                    f"exceeds maximum {effective_max_corruption:.1%}."
                 ),
                 telemetry=telemetry,
             )
 
-        # Persist verified skill atomically
         persisted_file = self._write_skill_file(capability.skill_name, source_label, source_code)
         return CrystallizationResult(
             accepted=True,
