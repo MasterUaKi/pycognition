@@ -1,5 +1,5 @@
 # File: pyproject.toml
-# Version: 1.4.9 | Release Date: 2026-11-30
+# Version: 1.4.9 | Release Date: 2026-12-01
 # Author: Oleh Riabtsev (MasterUaKi)
 # Repository: https://github.com/MasterUaKi/pycognition
 
@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pycognition"
 version = "1.4.9"
-description = "Dual-tier neuro-symbolic cognitive orchestration framework with telemetry-driven skill refactoring, capability-scoped AST sandboxing, bitemporal event graphs, hypothesis prediction, and closed-loop verification"
+description = "Neuro-symbolic cognitive runtime with skill crystallization, AST guards, versioned skills with rollback, and SkillEvolutionEngine"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "LGPL-3.0-or-later" }
@@ -20,45 +20,15 @@ authors = [
 maintainers = [
     { name = "Oleh Riabtsev" }
 ]
-keywords = [
-    "neuro-symbolic-ai",
-    "cognitive-architecture",
-    "autonomous-agents",
-    "self-healing-systems",
-    "skill-crystallization",
-    "ast-security",
-    "telemetry-refactoring",
-    "bitemporal-event-graph",
-    "entity-resolution",
-    "llm-orchestration"
-]
-classifiers = [
-    "Development Status :: 4 - Beta",
-    "Intended Audience :: Science/Research",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: GNU Lesser General Public License v3 or later (LGPLv3+)",
-    "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Topic :: Software Development :: Code Generators",
-    "Topic :: Security"
-]
 dependencies = [
     "httpx>=0.27.0",
     "pydantic>=2.7.0"
 ]
 
 [project.optional-dependencies]
-parsing = [
-    "beautifulsoup4>=4.12.0"
-]
 dev = [
     "pytest>=8.0.0",
-    "pytest-asyncio>=0.23.0",
-    "beautifulsoup4>=4.12.0"
+    "pytest-asyncio>=0.23.0"
 ]
 
 [tool.setuptools]
@@ -67,3 +37,7 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["pycognition*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
