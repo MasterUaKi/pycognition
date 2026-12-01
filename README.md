@@ -338,20 +338,31 @@ This software is released under the **GNU Lesser General Public License v3.0 or 
 * **ORCID:** [0009-0003-7848-6418](https://orcid.org/0009-0003-7848-6418)
 * **Repository:** [https://github.com/MasterUaKi/pycognition](https://github.com/MasterUaKi/pycognition)
 
+<!-- PYCOGNITION_V149_START -->
 ## PyCognition v1.4.9 — Skill Versioning, Evolution & Calibration
 
-*Release date: `2026-12-01` | Framework version: `1.4.9`*
+*Release date: `2026-12-01` | Framework version: `1.4.9` | Author: Oleh Riabtsev (`MasterUaKi`)*
 
-### Key Additions in v1.4.9
+### 1. New Capabilities & Architecture Updates (`v1.4.9`)
 
-- **Versioned Skill Registry (`pycognition.skill_versioning`):** Registers skill candidates, validates AST safety before compilation (`validate_skill_source`, `compile_safe_skill`), activates specific versions, persists state on disk, and supports deterministic rollbacks (`VersionedSkillRegistry`).
-- **System 1 Skill Evolution (`pycognition.skill_evolution`):** Analyzes `MismatchObservation` records across forecasts and outcomes, detects error patterns (such as low headline coverage, sentiment reversals, or fallback instability), synthesizes updated System 1 rules, and guards against regressions (`SkillEvolutionEngine`).
-- **Verification & Probability Calibration (`pycognition.verification`):** Evaluates due hypotheses against observed values (`HypothesisEvaluator`) and calibrates overconfident confidence/probability scores (`ProbabilityCalibrator`).
-- **Target-Aware Semantic Prediction (`pycognition.prediction`):** Prioritizes headlines matched to the target entity/ticker in `DeepSeekSemanticPredictor` prompts while safely skipping network calls when no API key is configured.
+- **Versioned Skill Registry (`pycognition.skill_versioning`):** Registers System 1 skill candidates, enforces AST safety validation before `compile()` (`validate_skill_source`, `compile_safe_skill`), manages version lifecycles (`candidate` -> `active` -> `rolled_back`), verifies SHA-256 hashes, persists registry state on disk, and supports deterministic rollbacks (`VersionedSkillRegistry`).
+- **System 1 Skill Evolution (`pycognition.skill_evolution`):** Evaluates `MismatchObservation` records from retrospective System 2 checks, discovers recurring failure dependencies (`low_headline_coverage`, `sentiment_shift_reversal`, `fallback_feed_instability`), synthesizes updated System 1 policies, and blocks degraded candidates via regression gating (`SkillEvolutionEngine`).
+- **Verification & Probability Calibration (`pycognition.verification`):** Evaluates due bitemporal hypotheses against observed outcomes (`HypothesisEvaluator`) and calibrates overconfident confidence/probability estimates (`ProbabilityCalibrator`, `ClosedLoopOrchestrator`, `RootCauseAnalyzer`).
+- **Target-Aware Semantic Prediction (`pycognition.prediction`):** Prioritizes headlines matched to the target entity/ticker in `DeepSeekSemanticPredictor` prompts and guarantees zero network calls when `DEEPSEEK_API_KEY` is unset.
 
-### Projects Built on PyCognition
+### 2. Test Suites & Empirical Benchmark Results (`v1.4.9`)
 
-- **PyCognition (Core Framework):** [`https://github.com/MasterUaKi/pycognition`](https://github.com/MasterUaKi/pycognition) — Neuro-symbolic runtime, bitemporal event graph, skill crystallization, versioning, and evolution engine.
-- **Wirtschaft Analyzer (`wirtschaft-analyzer`):** [`https://github.com/MasterUaKi/wirtschaft-analyzer`](https://github.com/MasterUaKi/wirtschaft-analyzer) — Closed-loop DAX and US equity forecasting pipeline with `reconcile_and_evolve()`, `BUY`/`SELL`/`HOLD` signal policy, monthly retrospectives, and cumulative EUR capital tracking.
-- **GrandHarvester (`grant-harvester`):** [`https://github.com/MasterUaKi/grant-harvester`](https://github.com/MasterUaKi/grant-harvester) — Automated grant discovery and harvesting pipeline using PyCognition capabilities and browser automation.
-- **AcademicJob (`academic-job-harvester`):** [`https://github.com/MasterUaKi/academic-job-harvester`](https://github.com/MasterUaKi/academic-job-harvester) — Academic job discovery, CV matching, cover-letter generation, and horizon digest workflows powered by PyCognition.
+| Verification Layer | Suite / Pipeline | Verified Scope & Results (`2026-12-01`) |
+| :--- | :--- | :--- |
+| **Skill Versioning & Evolution** | `tests/test_skill_versioning_and_evolution.py` | 4/4 passing: AST safety guards, disk persistence, version rollback, dependency discovery, and regression blocking |
+| **Calibration & Semantic Predictor** | `tests/test_calibration_and_semantic.py` | 3/3 passing: overconfidence damping via `ProbabilityCalibrator`, offline API-key guard, and target-ticker headline ordering |
+| **Core Runtime & Memory** | `tests/unit/` (`llm_deliberator`, `meta_arbiter`, `procedural_runner`, `skill_registry`) | 29/29 passing with `asyncio_default_fixture_loop_scope = "function"` configured in `pyproject.toml` |
+| **Closed-Loop Portfolio Validation** | `wirtschaft-analyzer v0.3.6` (10 DAX & US equities) | Ingested 10 live quote feeds + 829 RSS headlines/cycle, reconciled 9 decisions (6 mismatches), synthesized & activated `sys1_market_signal_skill v1.1.0` |
+
+### 3. Ecosystem & Repositories Built on PyCognition
+
+- **PyCognition (Core Framework):** [`https://github.com/MasterUaKi/pycognition`](https://github.com/MasterUaKi/pycognition) — Neuro-symbolic cognitive runtime, bitemporal event graph, AST-guarded skill crystallization, versioning, and evolution engine.
+- **Wirtschaft Analyzer (`wirtschaft-analyzer`):** [`https://github.com/MasterUaKi/wirtschaft-analyzer`](https://github.com/MasterUaKi/wirtschaft-analyzer) — Modular closed-loop DAX & US stock forecasting pipeline (`v0.3.6`) with `reconcile_and_evolve()`, `BUY`/`SELL`/`HOLD` signal policy, monthly retrospectives, and daily `17 EUR` cumulative capital tracking.
+- **GrandHarvester (`grant-harvester`):** [`https://github.com/MasterUaKi/grant-harvester`](https://github.com/MasterUaKi/grant-harvester) — Automated grant discovery and harvesting workflows combining PyCognition capabilities with browser automation.
+- **AcademicJob (`academic-job-harvester`):** [`https://github.com/MasterUaKi/academic-job-harvester`](https://github.com/MasterUaKi/academic-job-harvester) — Academic job discovery, CV matching, cover-letter generation, and H1–H3 horizon digest workflows powered by PyCognition.
+<!-- PYCOGNITION_V149_END -->
