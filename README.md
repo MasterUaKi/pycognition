@@ -337,3 +337,19 @@ This software is released under the **GNU Lesser General Public License v3.0 or 
 * **Affiliation:** Referat Forschung, Nachwuchsförderung und Transfer (RFNT), Universität Vechta, Germany
 * **ORCID:** [0009-0003-7848-6418](https://orcid.org/0009-0003-7848-6418)
 * **Repository:** [https://github.com/MasterUaKi/pycognition](https://github.com/MasterUaKi/pycognition)
+
+## PyCognition v1.4.9 — Skill Versioning, Evolution & Calibration
+
+*Release date: `2026-12-01` | Framework version: `1.4.9`*
+
+### Key Additions in v1.4.9
+
+- **Versioned Skill Registry (`pycognition.skill_versioning`):** Registers skill candidates, validates AST safety before compilation (`validate_skill_source`, `compile_safe_skill`), activates specific versions, persists state on disk, and supports deterministic rollbacks (`VersionedSkillRegistry`).
+- **System 1 Skill Evolution (`pycognition.skill_evolution`):** Analyzes `MismatchObservation` records across forecasts and outcomes, detects error patterns (such as low headline coverage, sentiment reversals, or fallback instability), synthesizes updated System 1 rules, and guards against regressions (`SkillEvolutionEngine`).
+- **Verification & Probability Calibration (`pycognition.verification`):** Evaluates due hypotheses against observed values (`HypothesisEvaluator`) and calibrates overconfident confidence/probability scores (`ProbabilityCalibrator`).
+- **Target-Aware Semantic Prediction (`pycognition.prediction`):** Prioritizes headlines matched to the target entity/ticker in `DeepSeekSemanticPredictor` prompts while safely skipping network calls when no API key is configured.
+
+### Projects Built on PyCognition
+
+- **PyCognition (Core Framework):** [`https://github.com/MasterUaKi/pycognition`](https://github.com/MasterUaKi/pycognition) — Neuro-symbolic runtime, bitemporal event graph, skill crystallization, versioning, and evolution engine.
+- **Wirtschaft Analyzer (`wirtschaft-analyzer`):** [`https://github.com/MasterUaKi/wirtschaft-analyzer`](https://github.com/MasterUaKi/wirtschaft-analyzer) — Closed-loop DAX and US equity forecasting pipeline with `reconcile_and_evolve()`, `BUY`/`SELL`/`HOLD` signal policy, monthly retrospectives, and cumulative EUR capital tracking.
