@@ -353,3 +353,5 @@ This software is released under the **GNU Lesser General Public License v3.0 or 
 
 - **PyCognition (Core Framework):** [`https://github.com/MasterUaKi/pycognition`](https://github.com/MasterUaKi/pycognition) — Neuro-symbolic runtime, bitemporal event graph, skill crystallization, versioning, and evolution engine.
 - **Wirtschaft Analyzer (`wirtschaft-analyzer`):** [`https://github.com/MasterUaKi/wirtschaft-analyzer`](https://github.com/MasterUaKi/wirtschaft-analyzer) — Closed-loop DAX and US equity forecasting pipeline with `reconcile_and_evolve()`, `BUY`/`SELL`/`HOLD` signal policy, monthly retrospectives, and cumulative EUR capital tracking.
+- **GrandHarvester (`grant-harvester`):** [`https://github.com/MasterUaKi/grant-harvester`](https://github.com/MasterUaKi/grant-harvester) — Automated grant discovery and harvesting pipeline using PyCognition capabilities and browser automation.
+- **AcademicJob (`academic-job-harvester`):** [`https://github.com/MasterUaKi/academic-job-harvester`](https://github.com/MasterUaKi/academic-job-harvester) — Academic job discovery, CV matching, cover-letter generation, and horizon digest workflows powered by PyCognition.
