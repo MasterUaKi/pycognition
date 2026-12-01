@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 from pycognition.prediction import DeepSeekSemanticPredictor
-from pycognition.prediction.hypothesis import Hypothesis, HypothesisDirection, HypothesisStore
+from pycognition.prediction.hypothesis import Hypothesis, HypothesisStore
 from pycognition.prediction.predictor import NeuroSymbolicPredictor
 from pycognition.temporal.graph import EntityObservation, TemporalEventGraph
 from pycognition.verification import HypothesisEvaluator, ProbabilityCalibrator
@@ -56,7 +56,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
         hyp = Hypothesis(
             hypothesis_id=f"hyp_cal_{idx}",
             target_canonical_id=cid,
-            direction=HypothesisDirection.UP,
+            direction="UP",
             predicted_delta_pct=1.0,
             probability=0.85,
             baseline_value=100.0,
@@ -90,7 +90,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
     probe_hyp = Hypothesis(
         hypothesis_id="hyp_probe",
         target_canonical_id="ent_asset_0",
-        direction=HypothesisDirection.UP,
+        direction="UP",
         predicted_delta_pct=1.0,
         probability=0.85,
         baseline_value=100.0,
