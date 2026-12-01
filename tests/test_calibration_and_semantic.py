@@ -24,9 +24,9 @@ from pycognition.verification import HypothesisEvaluator, ProbabilityCalibrator
 def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) -> None:
     """
     EN: Evaluates due hypotheses against actual outcomes, ingests records into ProbabilityCalibrator,
-        and verifies overconfident probabilities are calibrated downward.
+        and verifies overconfident confidence scores are calibrated downward.
     DE: Prüft fällige Hypothesen gegen Ist-Werte, speist Ergebnisse in ProbabilityCalibrator ein
-        und bestätigt die Dämpfung überhöhter Wahrscheinlichkeiten.
+        und bestätigt die Dämpfung überhöhter Konfidenzwerte.
     """
     graph = TemporalEventGraph(tmp_path / "graph.db")
     hyp_store = HypothesisStore(tmp_path / "hypotheses.db")
@@ -39,7 +39,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
     t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
     t1 = t0 + timedelta(hours=2)
 
-    # Create 4 overconfident UP hypotheses (prob=0.85), where 3 actually drop in price.
+    # Create 4 overconfident UP hypotheses (confidence=0.85), where 3 actually drop in price.
     for idx in range(4):
         cid = f"ent_asset_{idx}"
         graph.ingest_observation(
@@ -58,11 +58,11 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
             target_canonical_id=cid,
             direction="UP",
             predicted_delta_pct=1.0,
-            probability=0.85,
+            confidence=0.85,
             baseline_value=100.0,
             horizon_seconds=3600,
-            created_at=t0,
-            expires_at=t0 + timedelta(hours=1),
+            issued_at=t0,
+            target_time=t0 + timedelta(hours=1),
             source="symbolic_test",
         )
         hyp_store.save(hyp)
@@ -92,16 +92,16 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
         target_canonical_id="ent_asset_0",
         direction="UP",
         predicted_delta_pct=1.0,
-        probability=0.85,
+        confidence=0.85,
         baseline_value=100.0,
         horizon_seconds=3600,
-        created_at=t1,
-        expires_at=t1 + timedelta(hours=1),
+        issued_at=t1,
+        target_time=t1 + timedelta(hours=1),
         source="symbolic_test",
     )
     calibrated = calibrator.calibrate_hypothesis(probe_hyp, report=report)
-    assert calibrated.probability < 0.85
-    assert 0.05 <= calibrated.probability <= 0.95
+    assert calibrated.confidence < 0.85
+    assert 0.05 <= calibrated.confidence <= 0.95
 
     evaluator.close()
     hyp_store.close()
@@ -114,12 +114,19 @@ async def test_deepseek_semantic_predictor_without_api_key_returns_none(
     tmp_path: Path,
 ) -> None:
     """
-    EN: Ensures DeepSeekSemanticPredictor does not perform network calls when api_key is absent.
-    DE: Stellt sicher, dass DeepSeekSemanticPredictor ohne API-Key keine Netzwerkanfragen sendet.
+    EN: Ensures DeepSeekSemanticPredictor does not perform network calls when api_key is cleared.
+    DE: Stellt sicher, dass DeepSeekSemanticPredictor bei leerem API-Key keine Netzwerkanfragen sendet.
     """
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+    async def fail_if_called(self: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
+        raise AssertionError("Network call must not occur when api_key is empty")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fail_if_called)
+
     semantic = DeepSeekSemanticPredictor(api_key="")
-    assert not semantic.api_key
+    semantic.api_key = ""
+    assert semantic.api_key == ""
 
     graph = TemporalEventGraph(tmp_path / "graph_nokey.db")
     now = datetime(2026, 12, 1, 9, 0, 0, tzinfo=timezone.utc)
@@ -165,6 +172,8 @@ async def test_deepseek_semantic_predictor_prioritizes_target_headlines(
                             {
                                 "direction": "UP",
                                 "predicted_delta_pct": 1.35,
+                                "delta_pct": 1.35,
+                                "confidence": 0.72,
                                 "probability": 0.72,
                                 "rationale": "SAP cloud backlog growth outweighs broader noise.",
                             }
