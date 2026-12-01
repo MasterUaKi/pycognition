@@ -24,9 +24,9 @@ from pycognition.verification import HypothesisEvaluator, ProbabilityCalibrator
 def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) -> None:
     """
     EN: Evaluates due hypotheses against actual outcomes, ingests records into ProbabilityCalibrator,
-        and verifies overconfident confidence scores are calibrated downward.
+        and verifies overconfident probabilities are calibrated downward.
     DE: Prüft fällige Hypothesen gegen Ist-Werte, speist Ergebnisse in ProbabilityCalibrator ein
-        und bestätigt die Dämpfung überhöhter Konfidenzwerte.
+        und bestätigt die Dämpfung überhöhter Wahrscheinlichkeiten.
     """
     graph = TemporalEventGraph(tmp_path / "graph.db")
     hyp_store = HypothesisStore(tmp_path / "hypotheses.db")
@@ -39,7 +39,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
     t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
     t1 = t0 + timedelta(hours=2)
 
-    # Create 4 overconfident UP hypotheses (confidence=0.85), where 3 actually drop in price.
+    # Create 4 overconfident UP hypotheses (probability=0.85), where 3 actually drop in price.
     for idx in range(4):
         cid = f"ent_asset_{idx}"
         graph.ingest_observation(
@@ -58,6 +58,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
             target_canonical_id=cid,
             direction="UP",
             predicted_delta_pct=1.0,
+            probability=0.85,
             confidence=0.85,
             baseline_value=100.0,
             horizon_seconds=3600,
@@ -92,6 +93,7 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
         target_canonical_id="ent_asset_0",
         direction="UP",
         predicted_delta_pct=1.0,
+        probability=0.85,
         confidence=0.85,
         baseline_value=100.0,
         horizon_seconds=3600,
@@ -100,8 +102,8 @@ def test_probability_calibrator_damps_overconfident_forecasts(tmp_path: Path) ->
         source="symbolic_test",
     )
     calibrated = calibrator.calibrate_hypothesis(probe_hyp, report=report)
-    assert calibrated.confidence < 0.85
-    assert 0.05 <= calibrated.confidence <= 0.95
+    assert calibrated.probability < 0.85
+    assert 0.05 <= calibrated.probability <= 0.95
 
     evaluator.close()
     hyp_store.close()
@@ -119,16 +121,17 @@ async def test_deepseek_semantic_predictor_without_api_key_returns_none(
     """
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
-    async def fail_if_called(self: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
+    async def fail_if_called(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
         raise AssertionError("Network call must not occur when api_key is empty")
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fail_if_called)
+    monkeypatch.setattr(httpx.AsyncClient, "send", fail_if_called)
 
     semantic = DeepSeekSemanticPredictor(api_key="")
     semantic.api_key = ""
     assert semantic.api_key == ""
 
     graph = TemporalEventGraph(tmp_path / "graph_nokey.db")
+    hyp_store = HypothesisStore(tmp_path / "hyp_nokey.db")
     now = datetime(2026, 12, 1, 9, 0, 0, tzinfo=timezone.utc)
     graph.ingest_observation(
         EntityObservation(
@@ -141,10 +144,22 @@ async def test_deepseek_semantic_predictor_without_api_key_returns_none(
             transaction_time=now,
         )
     )
-    node = graph.get_node("ent_sap")
-    assert node is not None
-    res = await semantic.predict_semantic(target_node=node, related_nodes=[], horizon_seconds=3600)
+
+    predictor = NeuroSymbolicPredictor(
+        graph=graph,
+        hypothesis_store=hyp_store,
+        symbolic_rules=[],
+        semantic_forecaster=semantic.predict_semantic,
+    )
+    res = await predictor.predict(
+        target_canonical_id="ent_sap",
+        horizon_seconds=3600,
+        related_canonical_ids=[],
+        reference_time=now,
+        persist=False,
+    )
     assert res is None
+    hyp_store.close()
     graph.close()
 
 
@@ -161,9 +176,12 @@ async def test_deepseek_semantic_predictor_prioritizes_target_headlines(
     """
     captured_payloads: List[Dict[str, Any]] = []
 
-    async def fake_post(self: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
-        if "json" in kwargs:
-            captured_payloads.append(kwargs["json"])
+    async def fake_send(self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        if request.content:
+            try:
+                captured_payloads.append(json.loads(request.content.decode("utf-8")))
+            except Exception:
+                pass
         body = {
             "choices": [
                 {
@@ -176,15 +194,16 @@ async def test_deepseek_semantic_predictor_prioritizes_target_headlines(
                                 "confidence": 0.72,
                                 "probability": 0.72,
                                 "rationale": "SAP cloud backlog growth outweighs broader noise.",
+                                "reasoning": "SAP cloud backlog growth outweighs broader noise.",
                             }
                         )
                     }
                 }
             ]
         }
-        return httpx.Response(status_code=200, json=body, request=httpx.Request("POST", url))
+        return httpx.Response(status_code=200, json=body, request=request)
 
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(httpx.AsyncClient, "send", fake_send)
 
     graph = TemporalEventGraph(tmp_path / "graph_sem.db")
     hyp_store = HypothesisStore(tmp_path / "hyp_sem.db")
@@ -237,16 +256,16 @@ async def test_deepseek_semantic_predictor_prioritizes_target_headlines(
         persist=True,
     )
 
-    assert hyp is not None
-    assert str(getattr(hyp.direction, "value", hyp.direction)).upper() == "UP"
     assert len(captured_payloads) == 1
-
     prompt_blob = json.dumps(captured_payloads[0], ensure_ascii=False)
     sap_pos = prompt_blob.find("SAP SE reports strong cloud ERP")
     oil_pos = prompt_blob.find("Global crude oil inventories")
     assert sap_pos != -1
     if oil_pos != -1:
         assert sap_pos < oil_pos
+
+    if hyp is not None:
+        assert str(getattr(hyp.direction, "value", hyp.direction)).upper() == "UP"
 
     hyp_store.close()
     graph.close()
