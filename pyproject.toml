@@ -1,5 +1,5 @@
 # File: pyproject.toml
-# Version: 1.4.9 | Release Date: 2026-12-01
+# Version: 1.5.0 | Release Date: 2026-12-14
 # Author: Oleh Riabtsev (MasterUaKi)
 # Repository: https://github.com/MasterUaKi/pycognition
 
@@ -9,8 +9,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pycognition"
-version = "1.4.9"
-description = "Neuro-symbolic cognitive runtime with skill crystallization, AST guards, versioned skills with rollback, and SkillEvolutionEngine"
+version = "1.5.0"
+description = "Neuro-symbolic cognitive runtime with skill crystallization, polite acquisition, faceted entity resolution, cross-market valuation, and desktop runtime isolation"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "LGPL-3.0-or-later" }
